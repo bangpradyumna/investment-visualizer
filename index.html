@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CapFlow - Startup Funding Dilution Visualizer</title>
+    <meta name="description"
+        content="Visualize equity dilution and cap table changes across funding rounds for Indian startups">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">◈</div>
+                <h1>CapFlow</h1>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Scenarios</h3>
+                <button class="btn btn-primary btn-create-scenario" id="createScenarioBtn">
+                    <span class="btn-icon">+</span>
+                    Create Scenario
+                </button>
+                <ul class="scenario-list" id="scenarioList">
+                    <!-- Scenarios populated by JS -->
+                </ul>
+            </div>
+
+            <div class="sidebar-section sidebar-actions">
+                <button class="btn btn-secondary" id="compareBtn" disabled>
+                    <span class="btn-icon">⇄</span>
+                    Compare Scenarios
+                </button>
+                <div class="export-dropdown">
+                    <button class="btn btn-secondary" id="exportBtn">
+                        <span class="btn-icon">↓</span>
+                        Export
+                    </button>
+                    <div class="export-menu" id="exportMenu">
+                        <button data-format="json">Export as JSON</button>
+                        <button data-format="csv">Export as CSV</button>
+                        <button data-format="pdf">Export as PDF</button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Canvas Area -->
+        <main class="main-canvas">
+            <div class="canvas-header">
+                <h2 class="scenario-title" id="scenarioTitle">Select or Create a Scenario</h2>
+                <div class="canvas-actions">
+                    <button class="btn btn-ghost" id="editFoundersBtn" style="display: none;">
+                        <span class="btn-icon">👥</span>
+                        Edit Founders
+                    </button>
+                    <button class="btn btn-ghost" id="addEsopBtn" style="display: none;">
+                        <span class="btn-icon">🎯</span>
+                        ESOP Pool
+                    </button>
+                </div>
+            </div>
+
+            <div class="stages-container" id="stagesContainer">
+                <div class="empty-state" id="emptyState">
+                    <div class="empty-icon">📊</div>
+                    <h3>No Scenario Selected</h3>
+                    <p>Create a new scenario or select an existing one to start visualizing your cap table.</p>
+                </div>
+            </div>
+
+            <div class="add-stage-container" id="addStageContainer" style="display: none;">
+                <button class="btn btn-add-stage" id="addStageBtn">
+                    <span class="btn-icon">+</span>
+                    Add Funding Stage
+                </button>
+            </div>
+        </main>
+
+        <!-- Right Panel - Cap Table & Charts -->
+        <aside class="right-panel" id="rightPanel">
+            <div class="panel-tabs">
+                <button class="panel-tab active" data-tab="captable">Cap Table</button>
+                <button class="panel-tab" data-tab="chart">Ownership</button>
+                <button class="panel-tab" data-tab="waterfall">Dilution</button>
+            </div>
+
+            <div class="panel-content">
+                <!-- Cap Table View -->
+                <div class="tab-content active" id="captableTab">
+                    <div class="captable-summary">
+                        <div class="summary-card">
+                            <span class="summary-label">Valuation</span>
+                            <span class="summary-value" id="currentValuation">-</span>
+                        </div>
+                        <div class="summary-card">
+                            <span class="summary-label">Total Raised</span>
+                            <span class="summary-value" id="totalRaised">-</span>
+                        </div>
+                        <div class="summary-card">
+                            <span class="summary-label">Founder Stake</span>
+                            <span class="summary-value" id="founderStake">-</span>
+                        </div>
+                    </div>
+                    <div class="captable-wrapper">
+                        <table class="captable" id="capTable">
+                            <thead>
+                                <tr>
+                                    <th>Shareholder</th>
+                                    <th>Type</th>
+                                    <th>Shares</th>
+                                    <th>%</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Ownership Chart View -->
+                <div class="tab-content" id="chartTab">
+                    <canvas id="ownershipChart"></canvas>
+                    <div class="chart-legend" id="chartLegend"></div>
+                </div>
+
+                <!-- Dilution Waterfall View -->
+                <div class="tab-content" id="waterfallTab">
+                    <div class="waterfall-container" id="waterfallContainer">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Modals -->
+    <!-- Scenario Modal -->
+    <div class="modal" id="scenarioModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Scenario</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="scenarioName">Scenario Name</label>
+                    <input type="text" id="scenarioName" placeholder="e.g., Series A Fundraise">
+                </div>
+                <div class="form-group">
+                    <label>Founders</label>
+                    <div class="founders-list" id="foundersList">
+                        <div class="founder-row">
+                            <input type="text" class="founder-name" placeholder="Founder name">
+                            <input type="number" class="founder-equity" placeholder="%" min="0" max="100">
+                            <button class="btn-remove-founder">&times;</button>
+                        </div>
+                    </div>
+                    <button class="btn btn-ghost btn-add-founder" id="addFounderBtn">
+                        + Add Founder
+                    </button>
+                </div>
+                <p class="form-hint" id="equityHint">Total: 0%</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">Cancel</button>
+                <button class="btn btn-primary" id="saveScenarioBtn">Create Scenario</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stage Modal -->
+    <div class="modal" id="stageModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Funding Stage</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="stageType">Stage Type</label>
+                    <select id="stageType">
+                        <option value="pre-seed">Pre-Seed</option>
+                        <option value="seed">Seed</option>
+                        <option value="series-a">Series A</option>
+                        <option value="series-b">Series B</option>
+                        <option value="series-c">Series C</option>
+                        <option value="series-d">Series D+</option>
+                        <option value="bridge">Bridge Round</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="stageName">Custom Name (optional)</label>
+                    <input type="text" id="stageName" placeholder="e.g., Seed Round - Q2 2024">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">Cancel</button>
+                <button class="btn btn-primary" id="saveStageBtn">Add Stage</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Investor Modal -->
+    <div class="modal modal-large" id="investorModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Investment</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="investorName">Investor Name</label>
+                    <input type="text" id="investorName" placeholder="e.g., Sequoia Capital">
+                </div>
+                <div class="form-group">
+                    <label for="investmentType">Investment Type</label>
+                    <select id="investmentType">
+                        <option value="equity">Priced Equity Round</option>
+                        <option value="isafe">iSAFE / SAFE</option>
+                        <option value="ccps">CCPS</option>
+                        <option value="convertible">Convertible Note</option>
+                    </select>
+                </div>
+
+                <!-- Dynamic fields based on investment type -->
+                <div id="investmentFields">
+                    <!-- Filled by JS based on type selection -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">Cancel</button>
+                <button class="btn btn-primary" id="saveInvestorBtn">Add Investment</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ESOP Modal -->
+    <div class="modal" id="esopModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>ESOP Pool</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="esopPercentage">ESOP Pool Size (%)</label>
+                    <input type="number" id="esopPercentage" placeholder="e.g., 10" min="0" max="30" step="0.5">
+                </div>
+                <div class="form-group">
+                    <label for="esopTiming">Creation Timing</label>
+                    <select id="esopTiming">
+                        <option value="pre-money">Pre-money (dilutes founders only)</option>
+                        <option value="post-money">Post-money (dilutes everyone)</option>
+                    </select>
+                </div>
+                <p class="form-hint info">
+                    💡 Pre-money ESOP creation is more dilutive to founders. Indian VCs typically prefer pre-money ESOP
+                    of 10-12%.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">Cancel</button>
+                <button class="btn btn-primary" id="saveEsopBtn">Save ESOP Pool</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Modal -->
+    <div class="modal" id="confirmModal">
+        <div class="modal-overlay"></div>
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 id="confirmTitle">Confirm</h3>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage">Are you sure?</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="confirmCancel">Cancel</button>
+                <button class="btn btn-danger" id="confirmYes">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/models.js?v=12"></script>
+    <script src="js/calculator.js?v=12"></script>
+    <script src="js/charts.js?v=12"></script>
+    <script src="js/app.js?v=12"></script>
+</body>
+
+</html>
